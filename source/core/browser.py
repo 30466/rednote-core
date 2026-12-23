@@ -23,7 +23,7 @@ from playwright.async_api import (
 from source.application.explore import Explore
 from source.expansion import Converter, Namespace
 from source.module import VOLUME
-from source.module.tools import sleep_time
+from source.module.tools import get_wait_time
 
 LOGIN_URL = "https://www.xiaohongshu.com/login"
 EXPLORE_URL = "https://www.xiaohongshu.com/explore"
@@ -651,7 +651,7 @@ class CreatorBrowserCrawler:
                     return details, statuses, status
 
                 if index + 1 < len(summaries):
-                    await sleep_time()
+                    await asyncio.sleep(get_wait_time(avg_delay=2.0))
 
         return details, statuses, ""
 
