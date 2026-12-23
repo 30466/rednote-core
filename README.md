@@ -33,10 +33,41 @@
 
 `rednote-core` 默认让隔离浏览器直连，不继承终端里的 `HTTP_PROXY`、`HTTPS_PROXY` 或 `ALL_PROXY`，因此开着仅提供本机代理的 VPN 客户端时也不会主动走代理。若确实需要让浏览器使用系统/环境代理，可设置 `REDNOTE_DIRECT=0`。注意：如果 VPN 使用的是全局 TUN/系统网络扩展，应用层无法保证绕过它，仍需在 VPN 客户端中为 `xiaohongshu.com` 配置直连规则。
 
-```bash
-# 安装依赖；Playwright 版本与本地 bili-core 使用的 Chromium 缓存兼容
-uv sync
+### 安装浏览器版依赖
 
+使用 Python 3.12+ 和 [uv](https://docs.astral.sh/uv/)。在 `master` 分支的项目根目录执行 `uv sync` 安装锁定的 Python 依赖。
+
+### 检查 Playwright 和 Chromium
+
+在项目根目录依次执行下列命令。使用安装项目依赖时的 Python 环境。Playwright 是控制浏览器的库，Chromium 是单独安装的可执行程序。已有缓存时先自检，成功后可跳过下载。
+
+```bash
+uv run python -m playwright --version
+uv run python source/core/browser_runtime.py
+```
+
+若自检提示没有可用的 Chromium，或升级后出现兼容问题，安装与当前 Playwright 匹配的完整浏览器，再自检。
+
+```bash
+uv run python -m playwright install chromium
+uv run python source/core/browser_runtime.py
+```
+
+自检会打开临时窗口显示 `Browser OK`，打印预期路径、启动路径及版本，不访问网站、不读取项目登录信息。请在有桌面的环境运行。Linux 缺少系统库时可用 `uv run python -m playwright install --with-deps chromium`，可能需要管理员权限。
+
+**查找顺序**：优先尝试当前 Playwright 配套的完整 Chromium，再按修订号从高到低尝试同一缓存中其他可执行版本。只有浏览器启动失败才切换版本。不会自动下载、调用系统 Chrome 或切换日常浏览器配置。跨版本启动成功不保证所有网页功能兼容。缓存中的程序可能显示为 Google Chrome for Testing。
+
+| 系统 | 默认缓存目录 |
+| --- | --- |
+| macOS | `~/Library/Caches/ms-playwright` |
+| Linux | `~/.cache/ms-playwright` |
+| Windows | `%USERPROFILE%\AppData\Local\ms-playwright` |
+
+多个项目可共享程序文件，登录数据仍各自管理。若要指定独立缓存，在安装、自检和运行项目时保持 `PLAYWRIGHT_BROWSERS_PATH` 指向同一绝对目录。只安装 headless shell 无法满足可见窗口要求。若提示缺少 Playwright，请确认安装依赖和执行命令使用同一解释器。
+
+### 登录与使用
+
+```bash
 # 首次使用：打开项目隔离的 Chrome for Testing 扫码
 uv run python rednote.py login
 

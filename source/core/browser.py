@@ -9,6 +9,8 @@ from time import monotonic
 from typing import Any, Callable
 from urllib.parse import parse_qs, quote, urlparse
 
+from .browser_runtime import launch_cached
+
 from playwright.async_api import (
     BrowserContext,
     Error as PlaywrightError,
@@ -435,19 +437,24 @@ class IsolatedBrowser:
         launch_args = ["--disable-blink-features=AutomationControlled"]
         if direct_connection_enabled():
             launch_args.extend(["--no-proxy-server", "--proxy-bypass-list=*"])
-        self.context = await self.playwright.chromium.launch_persistent_context(
-            str(self.profile_dir),
-            headless=self.headless,
-            locale="zh-CN",
-            timezone_id="Asia/Shanghai",
-            viewport={"width": 1440, "height": 1000},
-            args=launch_args,
-            env=browser_environment(),
-            ignore_default_args=["--enable-automation"],
-        )
-        await self.context.add_init_script(
-            "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"
-        )
+        try:
+            self.context = await launch_cached(
+                self.playwright.chromium,
+                user_data_dir=str(self.profile_dir),
+                headless=self.headless,
+                locale="zh-CN",
+                timezone_id="Asia/Shanghai",
+                viewport={"width": 1440, "height": 1000},
+                args=launch_args,
+                env=browser_environment(),
+                ignore_default_args=["--enable-automation"],
+            )
+            await self.context.add_init_script(
+                "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"
+            )
+        except BaseException:
+            await self.__aexit__(None, None, None)
+            raise
         return self
 
     async def __aexit__(self, exc_type, exc_value, traceback) -> None:
