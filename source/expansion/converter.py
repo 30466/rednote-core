@@ -9,6 +9,10 @@ __all__ = ["Converter"]
 
 class Converter:
     YAML_ILLEGAL = compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+    # Preserve quoted note text while normalizing JavaScript-only values.
+    STATE_TOKEN = compile(
+        r'"(?:[^"\\]++|\\.)*"|\bundefined\b|\bnew\s+(?:Map|Set)\(\s*\[\s*\]\s*\)'
+    )
     INITIAL_STATE = "//script/text()"
     PC_KEYS_LINK = (
         "note",
@@ -34,8 +38,15 @@ class Converter:
 
     @classmethod
     def _convert_object(cls, text: str) -> dict:
-        cleaned = cls.YAML_ILLEGAL.sub("", text.lstrip("window.__INITIAL_STATE__="))
-        cleaned = cleaned.replace("new Map([])", "[]").replace("undefined", "null")
+        cleaned = cls.YAML_ILLEGAL.sub("", text.removeprefix("window.__INITIAL_STATE__="))
+
+        def normalize(match):
+            token = match.group()
+            if token.startswith('"'):
+                return token
+            return "null" if token == "undefined" else "[]"
+
+        cleaned = cls.STATE_TOKEN.sub(normalize, cleaned)
         return safe_load(cleaned)
 
     @classmethod

@@ -23,11 +23,15 @@
 
 ## rednote-core browser workflow (master)
 
+**Stage 1 · Tested.** `export` writes author listings to JSON and CSV. Add `--details` for individual note details. Recovery after a mid-run verification challenge still needs a live test.
+
+**Stage 2 · Pending verification.** `detail` reads one note. `download` passes one note to the upstream downloader. Image, video and Live Photo downloads have yet to be verified end to end. The CLI does not process a batch manifest.
+
 Use Python 3.12+ and [uv](https://docs.astral.sh/uv/). Run `uv sync` in the project root. Login and collection use the project profile in `Volume/playwright-profile/`. The offline check uses a temporary profile.
 
 ### Check Playwright and Chromium
 
-Run these commands from the repository root after installing the Python dependencies. The check opens a temporary window, displays `Browser OK` and prints the expected executable, actual executable and browser version. It needs a desktop and uses no account data or network access.
+Run these commands from the repository root after installing the Python dependencies. The check opens a temporary window, displays `Browser OK` and prints the expected executable, selected cached path or system Chrome indicator and browser version. It needs a desktop and uses no account data or network access.
 
 ```bash
 uv run python -m playwright --version
@@ -41,14 +45,14 @@ uv run python -m playwright install chromium
 uv run python source/core/browser_runtime.py
 ```
 
-The launcher tries the matching build first, then other full Chromium builds in the active Playwright cache, newest revision first. Only launch failures trigger another attempt. It never installs a browser automatically or uses system Chrome. Shared executables keep project login data separate. Compatibility across revisions is not guaranteed.
+The launcher tries the matching build first, then other full Chromium builds in the active Playwright cache, newest revision first. Only launch failures trigger another attempt. If no cached build starts, it tries system Google Chrome with an isolated profile. If that fails, it prints the installation command. It never downloads a browser automatically. Shared executables keep project login data separate. Compatibility across revisions is not guaranteed.
 
 Default caches are `~/Library/Caches/ms-playwright` (macOS), `~/.cache/ms-playwright` (Linux) and `%USERPROFILE%\AppData\Local\ms-playwright` (Windows). For an isolated cache set `PLAYWRIGHT_BROWSERS_PATH` to the same absolute directory during installation, checks and normal use. On Linux, missing libraries may require `uv run python -m playwright install --with-deps chromium` with administrator privileges.
 
 Run `uv run python rednote.py login` to sign in. See the [workflow guide](README.md) for export and download commands.
 
 <hr>
-<h1>📑 Project Features</h1>
+<h1>📑 Upstream XHS-Downloader Features</h1>
 <details>
 <summary>Program Features and User Script Features, quickly understand project capabilities (Click to Expand)</summary>
 <ul><b>Program Features</b>

@@ -8,6 +8,14 @@
 # 安装并同步依赖
 uv sync
 
+# 检查 Playwright 和实际可启动的浏览器
+uv run python -m playwright --version
+uv run python source/core/browser_runtime.py
+
+# 仅在自检失败或需要安装配套版本时运行以下两行
+uv run python -m playwright install chromium
+uv run python source/core/browser_runtime.py
+
 # 验证已有登录态；失效时打开项目隔离浏览器扫码
 uv run python rednote.py login
 
@@ -18,7 +26,7 @@ uv run python rednote.py export '小红书号'
 REDNOTE_DIRECT=0 uv run python rednote.py export '小红书号'
 ```
 
-项目只使用 `Volume/playwright-profile/` 中的隔离 Playwright Chrome for Testing profile，不连接用户日常 Chrome profile。
+启动顺序为配套 Chromium → 其他缓存版本（修订号降序）→ 系统 Chrome。自检使用临时配置，显示 `Browser OK` 即启动成功。登录和采集默认使用项目隔离目录 `Volume/playwright-profile/`，不连接日常 Chrome。
 
 ## 第一阶段：作品数据爬取
 
@@ -46,8 +54,8 @@ uv run python rednote.py export '819540154' \
 输出文件：
 
 ```text
-data/{作者昵称}/{作者内部ID}.json
-data/{作者昵称}/{作者内部ID}.csv
+data/{作者昵称}/{作者内部ID}_{保存时间}.json
+data/{作者昵称}/{作者内部ID}_{保存时间}.csv
 ```
 
 ### 已完成并验证
@@ -61,7 +69,7 @@ data/{作者昵称}/{作者内部ID}.csv
 - [x] JSON/CSV 不保存容易过期的 `xsec_token` 和 CDN 媒体地址。
 - [x] 显示账号解析、分页数量、浏览器切换、文件写入和总耗时。
 - [x] Playwright 清理操作带超时保护，避免浏览器窗口关闭后 Python 进程无限等待。
-- [x] 小红书号 `819540154`：完整清单154条；完整详情154/154成功、失败0、未执行0，总耗时20分32秒。
+- [x] 小红书号 `819540154`：首次验证 154/154，耗时 20 分 32 秒。修复详情页 `new Set([])` 解析后再次验证 169/169，失败 0，未执行 0，耗时 23 分 12 秒。
 - [x] 小红书号 `11519961936`：完整清单3条；完整详情3/3成功、失败0、未执行0，总耗时30秒。
 
 ### 唯一待测试问题

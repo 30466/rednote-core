@@ -24,12 +24,12 @@
 
 ## rednote-core 两阶段工作流
 
-本仓库是 [JoeanAmier/XHS-Downloader](https://github.com/JoeanAmier/XHS-Downloader) 的 Fork。在保留上游单篇解析、图片/视频/Live Photo 下载、断点续传和下载记录能力的基础上，增加与本地 `bili-core`、`weibo-core` 一致的两阶段入口：
+本仓库基于 [JoeanAmier/XHS-Downloader](https://github.com/JoeanAmier/XHS-Downloader)。以下进度针对 `rednote.py` 命令行工具。
 
-1. `export` 使用项目隔离的 Playwright Chromium 访问作者主页，只读取页面初始状态并拦截 `user_posted` 结构化响应，导出完整 JSON 和便于筛选的 CSV；不会下载媒体。
-2. `detail` 与 `download` 先通过同一个项目隔离 Playwright 浏览器读取作品结构化数据；`download` 再把图片、视频或 Live Photo 地址交给现有下载器。批量筛选与并发调度交给 Agent/Skill，不在 core 中固化一个批量规则。
+1. **第一阶段 · 数据采集（已实测）**。支持登录、按昵称或小红书号定位作者、主页分页和置顶去重。`export` 默认导出 JSON 和 CSV 摘要，加入 `--details` 后逐篇补全正文、标签、时间和互动数据。两种模式都不下载媒体。中途触发验证码后能否自动继续仍待实测。
+2. **第二阶段 · 单篇下载（已接入，待实测）**。`detail` 只解析单篇笔记，`download` 会将笔记数据交给上游下载器。图片、视频和 Live Photo 的实际文件、画质及失败重试尚未完成端到端验证。当前命令一次接收一个完整笔记链接，尚未实现从清单自动筛选和批量下载。
 
-浏览器 profile 固定保存在被 Git 忽略的 `Volume/playwright-profile/`，不会启动、连接或读取用户日常使用的 Chrome profile。作者作品卡片不通过 DOM 文本解析；Playwright 仅用于登录会话和捕获结构化接口响应。
+浏览器 profile 默认保存在被 Git 忽略的 `Volume/playwright-profile/`，不会启动、连接或读取用户日常使用的 Chrome profile。作者作品卡片不通过 DOM 文本解析；Playwright 仅用于登录会话和捕获结构化接口响应。
 
 `rednote-core` 默认让隔离浏览器直连，不继承终端里的 `HTTP_PROXY`、`HTTPS_PROXY` 或 `ALL_PROXY`，因此开着仅提供本机代理的 VPN 客户端时也不会主动走代理。若确实需要让浏览器使用系统/环境代理，可设置 `REDNOTE_DIRECT=0`。注意：如果 VPN 使用的是全局 TUN/系统网络扩展，应用层无法保证绕过它，仍需在 VPN 客户端中为 `xiaohongshu.com` 配置直连规则。
 
@@ -53,9 +53,15 @@ uv run python -m playwright install chromium
 uv run python source/core/browser_runtime.py
 ```
 
-自检会打开临时窗口显示 `Browser OK`，打印预期路径、启动路径及版本，不访问网站、不读取项目登录信息。请在有桌面的环境运行。Linux 缺少系统库时可用 `uv run python -m playwright install --with-deps chromium`，可能需要管理员权限。
+自检会打开临时窗口显示 `Browser OK`，打印配套路径、实际启动的缓存路径或系统 Chrome 标识，以及浏览器版本，不访问网站、不读取项目登录信息。请在有桌面的环境运行。Linux 缺少系统库时可用 `uv run python -m playwright install --with-deps chromium`，可能需要管理员权限。
 
-**查找顺序**：优先尝试当前 Playwright 配套的完整 Chromium，再按修订号从高到低尝试同一缓存中其他可执行版本。只有浏览器启动失败才切换版本。不会自动下载、调用系统 Chrome 或切换日常浏览器配置。跨版本启动成功不保证所有网页功能兼容。缓存中的程序可能显示为 Google Chrome for Testing。
+登录、主页导出、详情采集和自检共用以下启动顺序。
+
+1. 尝试当前 Playwright 配套的完整 Chromium，程序名可能是 Google Chrome for Testing。
+2. 若配套程序不存在或启动失败，按修订号从高到低尝试同一缓存中的其他完整 Chromium。
+3. 若缓存为空或所有缓存版本都启动失败，尝试系统 Google Chrome。仍失败时提示安装 Chromium 并退出。
+
+看到 `Browser OK` 和版本号即表示启动成功。以“已启动”一行为准，配套路径仅表示预期位置。自检用临时配置，业务命令默认使用 `Volume/playwright-profile/`。即使启用系统 Chrome，也不会连接日常浏览器。程序不会自动下载，登录失效、网页报错或限流也不会触发切换。跨版本兼容性无法保证。
 
 | 系统 | 默认缓存目录 |
 | --- | --- |
@@ -68,7 +74,7 @@ uv run python source/core/browser_runtime.py
 ### 登录与使用
 
 ```bash
-# 首次使用：打开项目隔离的 Chrome for Testing 扫码
+# 首次使用：打开项目隔离浏览器扫码
 uv run python rednote.py login
 
 # 第一阶段：默认只导出完整摘要清单，不逐篇请求详情
@@ -76,13 +82,13 @@ uv run python rednote.py export '谭思慧'
 uv run python rednote.py export '819540154'
 uv run python rednote.py export 'https://www.xiaohongshu.com/user/profile/作者ID'
 
-# 需要逐篇详情时必须显式启用；遇到验证码或连续失败会自动熔断
+# 逐篇抓取详情，遇到登录或验证码提示时请在当前窗口操作
 uv run python rednote.py export '819540154' --details
 
 # 可先用少量摘要验证主页链路
 uv run python rednote.py export '作者主页URL' --limit 10 --summary-only
 
-# 第二阶段：解析或下载一篇筛选后的作品
+# 第二阶段（待实测）：请从网页版复制完整笔记链接，保留查询参数
 uv run python rednote.py detail '作品URL'
 uv run python rednote.py download '作品URL' --output downloads
 ```
@@ -99,7 +105,10 @@ uv run python rednote.py download '作品URL' --output downloads
 
 `login` 不会只凭本地 Cookie 文件判断成功。它会先访问小红书页面，让服务端验证已保存的会话；会话仍有效时直接退出，已过期或被撤销时才显示二维码。扫码后也会再次通过页面登录态确认成功。
 
-<h1>📑 项目功能</h1>
+<h1>📑 上游 XHS-Downloader 功能</h1>
+
+以下为上游程序和用户脚本的说明。rednote-core 的验证进度见 [测试清单](TODO.md)。
+
 <details>
 <summary>项目程序与用户脚本功能清单，快速了解项目能力（点击展开）</summary>
 <ul><b>程序功能</b>

@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, call
 
 from source.core.browser_runtime import candidates, launch_cached
 
@@ -24,9 +24,10 @@ class BrowserCacheTests(unittest.IsolatedAsyncioTestCase):
         self.binary("chromium_headless_shell-101")
         self.binary("chromium-invalid")
         browser = SimpleNamespace(executable_path=str(self.expected), launch=AsyncMock())
+        browser.launch.side_effect = RuntimeError("missing")
         with self.assertRaisesRegex(RuntimeError, "install chromium"):
             await launch_cached(browser)
-        browser.launch.assert_not_called()
+        browser.launch.assert_awaited_once_with(channel="chrome")
         newer = self.binary("chromium-102")
         old = self.binary("chromium-99")
         self.assertEqual(list(candidates(self.expected)), [newer, old])
@@ -45,3 +46,18 @@ class BrowserCacheTests(unittest.IsolatedAsyncioTestCase):
         browser.launch_persistent_context.assert_awaited_once_with(
             executable_path=binary, user_data_dir="isolated", headless=True
         )
+
+    async def test_system_chrome_after_all_cached_launches_fail(self):
+        matched = self.binary("chromium-100")
+        other = self.binary("chromium-102")
+        launch = AsyncMock(side_effect=[RuntimeError(), RuntimeError(), "ready"])
+        browser = SimpleNamespace(
+            executable_path=str(self.expected), launch_persistent_context=launch
+        )
+        options = dict(user_data_dir="isolated", headless=False)
+        self.assertEqual(await launch_cached(browser, **options), "ready")
+        self.assertEqual(launch.await_args_list, [
+            call(executable_path=matched, **options),
+            call(executable_path=other, **options),
+            call(channel="chrome", **options),
+        ])
