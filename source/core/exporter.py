@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .browser import CreatorBrowserCrawler
+from .note_ids import reconcile
 
 BEIJING_TZ = timezone(timedelta(hours=8), name="Asia/Shanghai")
 
@@ -112,7 +113,8 @@ class CreatorExporter:
             progress=progress,
         )
         profile = result["profile"]
-        summaries = result["notes"]
+        author = profile.get("user_id")
+        summaries = reconcile(result["notes"], author, data_dir, progress)
         if progress:
             progress(f"主页清单抓取完成，共 {len(summaries)} 条作品。")
         details: dict[str, dict[str, Any]] = {}
@@ -141,6 +143,8 @@ class CreatorExporter:
             )
             for item in summaries
         ]
+        if with_details and any(n["detail_status"] == "detail_unavailable" for n in notes):
+            notes = reconcile(notes, author, data_dir, progress, after_details=True)
         if notes and not profile.get("nickname"):
             profile["nickname"] = notes[0].get("author_name", "")
         if notes and not profile.get("user_id"):

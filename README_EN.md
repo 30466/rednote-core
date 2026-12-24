@@ -51,6 +51,8 @@ The browser collects the initial listing and pagination responses and deduplicat
 
 Each run writes a timestamped JSON and CSV pair under `data/<nickname>/` or the chosen `--data-dir`. For full details, verify the account, `detail_run.requested`, `complete == note_count`, and zero failed or unattempted notes. A limited export only covers the requested subset.
 
+The exporter checks suspected alternate IDs against verified details for the same author under the selected data directory. Ambiguous matches are retained. Review warnings before downloading and never deduplicate by title alone.
+
 ## Stage 2 · Preview and download
 
 Use a full web note URL with its query parameters or a note ID found in a local export. For custom exports, pass `--from-json`. Use the JSON snapshot for batches.
