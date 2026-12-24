@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Iterable
 from os import environ
 from pathlib import Path
-from re import search
+from re import compile, search
 from time import monotonic
 from typing import Any, Callable
 from urllib.parse import parse_qs, quote, urlparse
@@ -548,6 +548,20 @@ class CreatorBrowserCrawler:
         self.profile_dir = profile_dir
 
     @staticmethod
+    async def _check_restriction(page, response=None):
+        if response is not None and response.status == 429:
+            raise BrowserAutomationError("请求过于频繁（HTTP 429），已停止")
+        if "error_code=300012" in page.url:
+            raise BrowserAutomationError("访问受限（300012），已停止")
+        warning = page.get_by_text(
+            compile(r"(?:请求|操作|访问)过?于?频繁|(?:账号|帐号)(?:存在|状态)?异常")
+        )
+        if await warning.first.is_visible():
+            raise BrowserAutomationError(
+                "页面提示请求频繁或账号异常，已停止，请先在小红书确认账号状态"
+            )
+
+    @staticmethod
     async def _read_raw_detail(
         page: Page,
         url: str,
@@ -556,13 +570,14 @@ class CreatorBrowserCrawler:
     ) -> tuple[dict[str, Any], str]:
         converter = Converter()
         try:
-            await page.goto(url, wait_until="commit", timeout=20_000)
+            response = await page.goto(url, wait_until="commit", timeout=20_000)
             await page.wait_for_timeout(1_500)
         except PlaywrightTimeoutError:
             return {}, "navigation_timeout"
         except PlaywrightError:
             return {}, "browser_closed"
 
+        await CreatorBrowserCrawler._check_restriction(page, response)
         data = converter.run(await page.content())
         if data and str(data.get("noteId") or "") == note_id:
             return data, "complete"
@@ -579,16 +594,25 @@ class CreatorBrowserCrawler:
             f"最多等待 {interactive_timeout} 秒。"
         )
         deadline = monotonic() + interactive_timeout
+        retried = False
         while monotonic() < deadline and not page.is_closed():
             await page.wait_for_timeout(1_000)
+            await CreatorBrowserCrawler._check_restriction(page)
             if "/website-login/captcha" in page.url:
                 continue
             state = await initial_state_from_page(page)
             if not logged_in_from_state(state):
                 continue
+            if retried:
+                data = converter.run(await page.content())
+                if data and str(data.get("noteId") or "") == note_id:
+                    return data, "complete"
+                continue
+            retried = True
             try:
-                await page.goto(url, wait_until="commit", timeout=20_000)
+                response = await page.goto(url, wait_until="commit", timeout=20_000)
                 await page.wait_for_timeout(1_500)
+                await CreatorBrowserCrawler._check_restriction(page, response)
                 data = converter.run(await page.content())
             except PlaywrightError:
                 data = {}

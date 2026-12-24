@@ -1,842 +1,141 @@
-<div align="center">
-<img src="static/XHS-Downloader.png" alt="XHS-Downloader" height="256" width="256"><br>
-<h1>XHS-Downloader</h1>
-<p>简体中文 | <a href="README_EN.md">English</a></p>
-<a href="https://www.star-history.com/joeanamier/xhs-downloader">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending" /></picture>
- </a>
-<br>
-<img alt="GitHub" src="https://img.shields.io/github/license/JoeanAmier/XHS-Downloader?style=flat-square">
-<img alt="GitHub forks" src="https://img.shields.io/github/forks/JoeanAmier/XHS-Downloader?style=flat-square&color=55efc4">
-<img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/JoeanAmier/XHS-Downloader?style=flat-square&color=fda7df">
-<img alt="GitHub code size in bytes" src="https://img.shields.io/github/languages/code-size/JoeanAmier/XHS-Downloader?style=flat-square&color=a29bfe">
-<img alt="GitHub release (with filter)" src="https://img.shields.io/github/v/release/JoeanAmier/XHS-Downloader?style=flat-square&color=48dbfb">
-<br>
-<img alt="Static Badge" src="https://img.shields.io/badge/Python-≥3.12-b8e994?style=flat-square&logo=python&labelColor=3dc1d3">
-<img alt="Static Badge" src="https://img.shields.io/badge/UserScript-ffec3d?style=flat-square&logo=tampermonkey&logoColor=%2300485B">
-<img src="https://img.shields.io/badge/Sourcery-enabled-884898?style=flat-square&color=1890ff" alt="">
-<img alt="Docker Pulls" src="https://img.shields.io/docker/pulls/joeanamier/xhs-downloader?style=flat-square&color=badc58">
-<img alt="GitHub all releases" src="https://img.shields.io/github/downloads/JoeanAmier/XHS-Downloader/total?style=flat-square&color=ffdd59">
-<br>
-<p>🔥 <b>小红书（XiaoHongShu、RedNote）链接提取/作品采集工具！</b></p>
-</div>
-<hr>
+# rednote-core
 
-## rednote-core 两阶段工作流
+用小红书号、昵称或主页链接导出笔记清单，筛选后再下载普通图片、视频和实况照片。第一阶段只写 JSON 和 CSV，第二阶段按笔记逐篇下载。也可以直接下载一篇已知完整链接的笔记。
 
-本仓库基于 [JoeanAmier/XHS-Downloader](https://github.com/JoeanAmier/XHS-Downloader)。以下进度针对 `rednote.py` 命令行工具。
+[English](README_EN.md) · [项目 Skill](.agents/skills/rednote-core/SKILL.md) · [测试记录](TODO.md)
 
-1. **第一阶段 · 数据采集（已实测）**。支持登录、按昵称或小红书号定位作者、主页分页和置顶去重。`export` 默认导出 JSON 和 CSV 摘要，加入 `--details` 后逐篇补全正文、标签、时间和互动数据。两种模式都不下载媒体。中途触发验证码后能否自动继续仍待实测。
-2. **第二阶段 · 单篇下载（已接入，待实测）**。`detail` 只解析单篇笔记，`download` 会将笔记数据交给上游下载器。图片、视频和 Live Photo 的实际文件、画质及失败重试尚未完成端到端验证。当前命令一次接收一个完整笔记链接，尚未实现从清单自动筛选和批量下载。
+## 在项目中使用 Skill
 
-浏览器 profile 默认保存在被 Git 忽略的 `Volume/playwright-profile/`，不会启动、连接或读取用户日常使用的 Chrome profile。作者作品卡片不通过 DOM 文本解析；Playwright 仅用于登录会话和捕获结构化接口响应。
+仓库自带 [`.agents/skills/rednote-core/SKILL.md`](.agents/skills/rednote-core/SKILL.md)。在 Codex 中打开本仓库作为工作目录，在对话里用 `$rednote-core` 指定技能。它随仓库分发，无需复制到个人技能目录。如果客户端没有列出该技能，可以直接让 Agent 阅读这个文件，按里面的步骤操作。
 
-`rednote-core` 默认让隔离浏览器直连，不继承终端里的 `HTTP_PROXY`、`HTTPS_PROXY` 或 `ALL_PROXY`，因此开着仅提供本机代理的 VPN 客户端时也不会主动走代理。若确实需要让浏览器使用系统/环境代理，可设置 `REDNOTE_DIRECT=0`。注意：如果 VPN 使用的是全局 TUN/系统网络扩展，应用层无法保证绕过它，仍需在 VPN 客户端中为 `xiaohongshu.com` 配置直连规则。
+可以分两次发送下面的请求。第一次拿到清单后，先核对账号、数量和详情完成情况。
 
-### 安装浏览器版依赖
+> $rednote-core 先检查浏览器环境，用小红书号 819540154 导出全部笔记详情。告诉我成功和失败数量，先不要下载。
 
-使用 Python 3.12+ 和 [uv](https://docs.astral.sh/uv/)。在 `master` 分支的项目根目录执行 `uv sync` 安装锁定的 Python 依赖。
+> $rednote-core 用刚才那份 JSON，筛出 2026 年 3 月正文或标签含“旅行”的笔记，只下载视频和封面，逐篇处理。最后告诉我文件位置和失败项。
 
-### 检查 Playwright 和 Chromium
+也可以直接在终端使用下列命令。所有命令都在仓库根目录执行。
 
-在项目根目录依次执行下列命令。使用安装项目依赖时的 Python 环境。Playwright 是控制浏览器的库，Chromium 是单独安装的可执行程序。已有缓存时先自检，成功后可跳过下载。
+## 安装与检查浏览器
+
+准备 Python 3.12+、[uv](https://docs.astral.sh/uv/) 和可显示窗口的桌面环境。Playwright 控制库随项目依赖安装，浏览器可执行文件单独检查。
 
 ```bash
+uv sync
 uv run python -m playwright --version
 uv run python source/core/browser_runtime.py
 ```
 
-若自检提示没有可用的 Chromium，或升级后出现兼容问题，安装与当前 Playwright 匹配的完整浏览器，再自检。
+自检会用临时配置打开一个显示 `Browser OK` 的窗口，然后自动关闭。终端的“配套 Chromium”是预期路径，“已启动”才是实际选择。看到 `Browser OK` 和版本号就可以登录。自检不访问小红书，也不读取登录信息。
+
+自检、登录、采集、下载共用三个启动步骤。
+
+1. 查找并启动当前 Playwright 配套的完整 Chromium 二进制文件，名称可能是 Google Chrome for Testing。
+2. 配套文件缺失或启动失败时，按修订号从高到低尝试同一缓存里的其他完整 Chromium。仅有 headless shell 无法打开可见窗口。
+3. 缓存不可用时，最后尝试已安装的系统 Google Chrome。三步都失败时退出并提示安装。网页报错、登录失效或限流不会触发浏览器切换。
+
+如果缺少 Playwright，先重新执行 `uv sync`。如果没有能启动的浏览器，或希望安装与当前 Playwright 匹配的版本，执行以下两行。
 
 ```bash
 uv run python -m playwright install chromium
 uv run python source/core/browser_runtime.py
 ```
 
-自检会打开临时窗口显示 `Browser OK`，打印配套路径、实际启动的缓存路径或系统 Chrome 标识，以及浏览器版本，不访问网站、不读取项目登录信息。请在有桌面的环境运行。Linux 缺少系统库时可用 `uv run python -m playwright install --with-deps chromium`，可能需要管理员权限。
+Linux 缺少系统库时可用 `uv run python -m playwright install --with-deps chromium`，可能需要管理员权限。macOS 默认缓存为 `~/Library/Caches/ms-playwright`，Linux 为 `~/.cache/ms-playwright`，Windows 为 `%LOCALAPPDATA%\ms-playwright`。自定义缓存时，安装、自检和运行应使用相同的 `PLAYWRIGHT_BROWSERS_PATH`。
 
-登录、主页导出、详情采集和自检共用以下启动顺序。
-
-1. 尝试当前 Playwright 配套的完整 Chromium，程序名可能是 Google Chrome for Testing。
-2. 若配套程序不存在或启动失败，按修订号从高到低尝试同一缓存中的其他完整 Chromium。
-3. 若缓存为空或所有缓存版本都启动失败，尝试系统 Google Chrome。仍失败时提示安装 Chromium 并退出。
-
-看到 `Browser OK` 和版本号即表示启动成功。以“已启动”一行为准，配套路径仅表示预期位置。自检用临时配置，业务命令默认使用 `Volume/playwright-profile/`。即使启用系统 Chrome，也不会连接日常浏览器。程序不会自动下载，登录失效、网页报错或限流也不会触发切换。跨版本兼容性无法保证。
-
-| 系统 | 默认缓存目录 |
-| --- | --- |
-| macOS | `~/Library/Caches/ms-playwright` |
-| Linux | `~/.cache/ms-playwright` |
-| Windows | `%USERPROFILE%\AppData\Local\ms-playwright` |
-
-多个项目可共享程序文件，登录数据仍各自管理。若要指定独立缓存，在安装、自检和运行项目时保持 `PLAYWRIGHT_BROWSERS_PATH` 指向同一绝对目录。只安装 headless shell 无法满足可见窗口要求。若提示缺少 Playwright，请确认安装依赖和执行命令使用同一解释器。
-
-### 登录与使用
+### 登录与隔离
 
 ```bash
-# 首次使用：打开项目隔离浏览器扫码
 uv run python rednote.py login
-
-# 第一阶段：默认只导出完整摘要清单，不逐篇请求详情
-uv run python rednote.py export '谭思慧'
-uv run python rednote.py export '819540154'
-uv run python rednote.py export 'https://www.xiaohongshu.com/user/profile/作者ID'
-
-# 逐篇抓取详情，遇到登录或验证码提示时请在当前窗口操作
-uv run python rednote.py export '819540154' --details
-
-# 可先用少量摘要验证主页链路
-uv run python rednote.py export '作者主页URL' --limit 10 --summary-only
-
-# 第二阶段（待实测）：请从网页版复制完整笔记链接，保留查询参数
-uv run python rednote.py detail '作品URL'
-uv run python rednote.py download '作品URL' --output downloads
 ```
 
-详情页面、登录和验证码都在可见的项目隔离浏览器中处理。检测到登录或验证码页面时，程序会保留窗口并等待人工完成；媒体文件本身仍由下载器从 CDN 下载。
+程序访问小红书检查当前会话。登录有效就退出，需要登录时在窗口内扫码。登录默认等待 180 秒，可用 `--timeout 300` 调整。即使用系统 Chrome，项目也只用独立的 `Volume/playwright-profile/`，不连接日常浏览器。换目录时，所有阶段都要传相同的 `--profile-dir`。同一目录一次运行一个命令。
 
-`export` 完成后会输出本次命令的总耗时；该时间包含账号解析、主页清单、逐篇详情和人工登录/验证码等待时间。
+默认使用直连。需要使用系统或环境代理时设置环境变量 `REDNOTE_DIRECT=0`。全局 VPN 或 TUN 路由可能仍会接管网络。
 
-当前阶段的验证结果、未复现问题和后续工作记录在 [`TODO.md`](TODO.md)。
+## 第一阶段 · 导出笔记
 
-第一阶段输出位于 `data/{作者昵称}/{作者ID}_{保存时间}.json` 和 `.csv`。保存时间为写入文件时的北京时间，格式为 `YYYYMMDD_HHmmss_SSS`（毫秒），同批 JSON/CSV 时间一致；重名时追加序号，每次新增快照并保留历史文件。清单只保存作品 ID、正文、标签、时间和统计等稳定字段，不保存可能过期的 `xsec_token` 或 CDN 媒体 URL。
+下列命令按需要选一条执行。默认导出摘要，想按正文、标签或发布时间筛选时直接使用 `--details`。
 
-昵称搜索只会接受完全一致的结果；若存在多个同名账号，程序会列出候选小红书号并停止，避免误抓，此时改用小红书号即可精确导出。完整主页 URL 仍然受支持。
+```bash
+uv run python rednote.py export '819540154'
+uv run python rednote.py export '精确昵称' --details
+uv run python rednote.py export '完整作者主页URL' --details
+uv run python rednote.py export '819540154' --details --limit 3
+```
 
-`login` 不会只凭本地 Cookie 文件判断成功。它会先访问小红书页面，让服务端验证已保存的会话；会话仍有效时直接退出，已过期或被撤销时才显示二维码。扫码后也会再次通过页面登录态确认成功。
+浏览器定位作者后读取主页首屏，滚动收集分页响应，按笔记 ID 去重。遇到同名账号会列出候选小红书号并停止。列表完成后，详情模式逐篇打开笔记。需要人工验证时请在当前窗口操作，详情阶段最多等待 300 秒。中断后请核对结果再使用。
 
-<h1>📑 上游 XHS-Downloader 功能</h1>
+- 输出在 `data/作者昵称/作者内部ID_保存时间.json` 和同名 CSV，可用 `--data-dir` 改目录。每次保留新快照，文件名时间为北京时间。
+- 选清单时核对 `profile`、`note_count` 和 `detail_run`。需要完整详情时确认 `requested=true`、`complete=note_count`，且失败和未执行均为零。限量导出即使全部成功也只代表该子集。
+- JSON 中的 `notes[].detail_status` 用于识别未完成的笔记。CSV 便于浏览，批量下载读取 JSON。第一阶段不保存临时令牌和媒体直链。
 
-以下为上游程序和用户脚本的说明。rednote-core 的验证进度见 [测试清单](TODO.md)。
+## 第二阶段 · 选择媒体并串行下载
 
-<details>
-<summary>项目程序与用户脚本功能清单，快速了解项目能力（点击展开）</summary>
-<ul><b>程序功能</b>
-<li>✅ 采集小红书作品信息</li>
-<li>✅ 提取小红书作品下载地址</li>
-<li>✅ 下载小红书作品文件</li>
-<li>✅ 下载视频作品封面文件</li>
-<li>✅ 下载小红书 livePhoto 文件</li>
-<li>✅ 自动跳过已下载的作品文件</li>
-<li>✅ 作品文件完整性处理机制</li>
-<li>✅ 自定义图文作品文件下载格式</li>
-<li>✅ 持久化储存作品信息至文件</li>
-<li>✅ 作品文件储存至单独文件夹</li>
-<li>✅ 后台监听剪贴板下载作品</li>
-<li>✅ 记录已下载作品 ID</li>
-<li>✅ 支持命令行下载作品文件</li>
-<li>☑️ 从浏览器读取 Cookie</li> 
-<li>✅ 自定义文件名称格式</li> 
-<li>✅ 支持 API 调用功能</li>
-<li>✅ 支持 MCP 调用功能</li>
-<li>✅ 支持文件断点续传下载</li>
-<li>✅ 智能识别作品文件类型</li>
-<li>✅ 支持设置作者备注</li>
-<li>✅ 自动更新作者昵称</li>
-</ul>
-<ul><a href="#user-scripts"><b>脚本功能</b></a>
-<li>✅ 下载小红书作品文件</li>
-<li>✅ 提取推荐页面作品链接</li>
-<li>✅ 提取账号发布作品链接</li>
-<li>✅ 提取账号收藏作品链接</li>
-<li>✅ 提取账号点赞作品链接</li>
-<li>✅ 提取账号专辑作品链接</li>
-<li>✅ 提取搜索结果作品链接</li>
-<li>✅ 提取搜索结果用户链接</li>
-</ul>
-</details>
-<h1>📸 程序截图</h1>
-<p><a href="https://www.bilibili.com/video/BV1Rv8z62Ebx/">前往 bilibili 观看演示</a>；<a href="https://youtu.be/1WBKuLlOeNw">前往 YouTube 观看演示</a></p>
-<p><b>GUI 界面截图</b></p>
-<img src="static/screenshot/程序运行截图CN1.png" alt="">
-<hr>
-<p><b>TUI 界面截图</b>（模式命令：<code>python .\main.py TUI</code>）</p>
-<img src="static/screenshot/程序运行截图CN2.png" alt="">
-<h1>🔗 支持链接</h1>
-<ul>
-<li><code>https://www.xiaohongshu.com/explore/作品ID?xsec_token=XXX</code></li>
-<li><code>https://www.xiaohongshu.com/discovery/item/作品ID?xsec_token=XXX</code></li>
-<li><code>https://www.xiaohongshu.com/user/profile/作者ID/作品ID?xsec_token=XXX</code></li>
-<li><code>https://xhslink.com/分享码</code></li>
-<br/>
-<p><b>支持单次输入多个作品链接，链接之间使用空格分隔；程序会自动提取有效链接，无需额外处理！</b></p>
-</ul>
-<h1>🥣 使用方法</h1>
-<p>如果仅需下载作品文件，建议选择 <b>程序运行</b> 或 <b>Docker 运行</b>；如果有其他需求，建议选择 <b>源码运行</b>！</p>
-<p>⚠️ Cookie 配置为非强制项；如遇功能异常，建议配置或更新 Cookie 后再次尝试！</p>
-<p>⚠️ 未设置 Cookie 时，视频作品只能下载低分辨率文件；建议配置 Cookie 以获取更高画质（无需登录账号）！</p>
-<h2>🖱 程序运行</h2>
-<p>⭐ Mac OS、Windows 10 及以上用户可前往 <a href="https://github.com/JoeanAmier/XHS-Downloader/releases/latest">Releases</a> 或者 <a href="https://github.com/JoeanAmier/XHS-Downloader/actions">Actions</a> 下载程序压缩包，解压后打开程序文件夹，双击运行 <code>main</code> 即可使用。</p>
-<p>⭐ 本项目包含自动构建可执行文件的 GitHub Actions，使用者可以随时使用 GitHub Actions 将最新源码构建为可执行文件！</p>
-<p>⭐ 自动构建可执行文件教程请查阅本文档的 <code>构建可执行文件指南</code> 部分；如果需要更加详细的图文教程，请 <a href="https://mp.weixin.qq.com/s/TorfoZKkf4-x8IBNLImNuw">查阅文章</a>！</p>
-<p><strong>注意：由于 Mac OS 平台的可执行文件 <code>main</code> 未经过代码签名，首次运行时会受到系统安全限制。请先在终端执行 <code>xattr -cr 项目文件夹路径</code> 命令移除安全标记，执行一次后即可正常运行。</strong></p>
-<p>若通过此方式使用程序，文件默认下载路径为：<code>.\Volume\Download</code>；配置文件路径为：<code>.\Volume\settings.json</code></p>
-<h3>程序更新</h3>
-<p><strong>方案一：</strong>下载并解压文件，将旧版本的 <code>Volume</code> 文件夹复制到新版本的程序根目录。</p>
-<p><strong>方案二：</strong>下载并解压文件（不要运行程序），复制全部文件，直接覆盖旧版本文件。</p>
-<h2>⌨️ 源码运行</h2>
-<ol>
-<li>安装不低于 <code>3.12</code> 版本的 <a href="https://www.python.org/">Python</a> 解释器</li>
-<li>下载最新的源码或 <a href="https://github.com/JoeanAmier/XHS-Downloader/releases/latest">Releases</a> 发布的源码至本地</li>
-<ol><b>使用 pip 安装项目依赖</b>
-<li>运行 <code>python -m venv venv</code> 命令创建虚拟环境（可选）</li>
-<li>运行 <code>.\venv\Scripts\activate.ps1</code> 或者 <code>venv\Scripts\activate</code> 命令激活虚拟环境（可选）</li>
-<li>运行 <code>pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt</code> 命令安装程序所需模块</li>
-<li>运行 <code>python .\main.py</code> 或者 <code>python main.py</code> 命令启动 XHS-Downloader</li>
-</ol>
-<ol><b>使用 uv 安装项目依赖（推荐）</b>
-<li>运行 <code>uv sync --no-dev</code> 命令同步环境依赖</li>
-<li>运行 <code>uv run main.py</code> 命令启动 XHS-Downloader</li>
-</ol>
-</ol>
-<h2>⌨️ Docker 运行</h2>
-<ol>
-<li>获取镜像</li>
-<ul>
-<li>方式一：使用 <code>Dockerfile</code> 文件构建镜像</li>
-<li>方式二：使用 <code>docker pull joeanamier/xhs-downloader</code> 命令拉取镜像</li>
-<li>方式三：使用 <code>docker pull ghcr.io/joeanamier/xhs-downloader</code> 命令拉取镜像</li>
-</ul>
-<li>创建容器</li>
-<ul>
-<li>TUI 模式：<code>docker run --name 容器名称(可选) -p 主机端口号:5556 -v xhs_downloader_volume:/app/Volume -it &lt;镜像名称&gt;</code></li>
-<li>API 模式：<code>docker run --name 容器名称(可选) -p 主机端口号:5556 -v xhs_downloader_volume:/app/Volume -it &lt;镜像名称&gt; python main.py api</code></li>
-<li>MCP 模式：<code>docker run --name 容器名称(可选) -p 主机端口号:5556 -v xhs_downloader_volume:/app/Volume -it &lt;镜像名称&gt; python main.py mcp</code></li>
-<br><b>注意：</b>此处的 <code>&lt;镜像名称&gt;</code> 需与您在第一步中使用的镜像名称保持一致（<code>joeanamier/xhs-downloader</code> 或 <code>ghcr.io/joeanamier/xhs-downloader</code>）
-</ul>
-<li>运行容器
-<ul>
-<li>启动容器：<code>docker start -i 容器名称/容器 ID</code></li>
-<li>重启容器：<code>docker restart -i 容器名称/容器 ID</code></li>
-</ul>
-</li>
-</ol>
-<p>Docker 运行项目时不支持 <b>命令行调用模式</b>，无法使用 <b>读取剪贴板</b> 与 <b>监听剪贴板</b> 功能，可以正常粘贴内容，其他功能如有异常请反馈！</p>
-<h1>🛠 命令行模式</h1>
-<details>
-<summary>命令行模式说明，适合习惯命令行操作或需要脚本化调用的用户（点击展开）</summary>
-<p>项目支持命令行运行模式，可通过命令行参数直接下载作品文件，也可以设置需要下载的图片序号！</p>
-<p><strong>注意：</strong>未设置 <code>--index</code> 参数时，支持传入多个作品链接，全部链接需要使用引号包围，链接之间使用空格分隔；已设置 <code>--index</code> 参数时，不支持传入多个作品链接，即使传入多个作品链接，程序仅处理首个作品链接！</p>
-<p><code>bool</code> 类型参数支持使用 <code>true</code>、<code>false</code>、<code>1</code>、<code>0</code>、<code>yes</code>、<code>no</code>、<code>on</code> 或 <code>off</code>（不区分大小写）来设置。</p>
-<h2>从浏览器读取 Cookie</h2>
-<p>该功能已失效，请参考 <a href="#cookie">获取 Cookie</a> 教程！</p>
-<p><del>可以使用命令行实现 <b>从浏览器读取 Cookie 并写入配置文件！</b></del></p>
-<p><del>命令示例：<code>python .\main.py --browser_cookie Chrome --update_settings</code></del></p>
-<p><del>兼容性提醒：此功能依赖的第三方模块已长期未更新，可能无法正常支持最新浏览器版本。若功能出现异常，请尝试手动获取 Cookie！</del></p>
-<hr>
-<img src="static/screenshot/命令行模式截图CN1.png" alt="">
-<hr>
-<img src="static/screenshot/命令行模式截图CN2.png" alt="">
-</details>
-<h1>🖥 服务器模式</h1>
-<p>服务器模式包含 API 模式和 MCP 模式！</p>
-<h2>API 模式</h2>
-<details>
-<summary>API 模式说明，适合需要调用接口获取作品数据或下载文件的开发者（点击展开）</summary>
-<p><b>启动：</b>运行命令：<code>python .\main.py api</code></p>
-<p><b>关闭：</b>按下 <code>Ctrl</code> + <code>C</code> 关闭服务器</p>
-<p>访问 <code>http://127.0.0.1:5556/docs</code> 或者 <code>http://127.0.0.1:5556/redoc</code>；你会看到自动生成的交互式 API 文档！</p>
-<p><b>请求接口：</b><code>/xhs/detail</code></p>
-<p><b>请求方法：</b><code>POST</code></p>
-<p><b>请求格式：</b><code>JSON</code></p>
-<p><b>请求参数：</b></p>
-<table>
-<thead>
-<tr>
-<th align="center">参数</th>
-<th align="center">类型</th>
-<th align="center">含义</th>
-<th align="center">默认值</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td align="center">url</td>
-<td align="center">str</td>
-<td align="center">小红书作品链接，自动提取，不支持多链接；必需参数</td>
-<td align="center">无</td>
-</tr>
-<tr>
-<td align="center">download</td>
-<td align="center">bool</td>
-<td align="center">是否下载作品文件；设置为 <code>true</code> 将会耗费更多时间；可选参数</td>
-<td align="center">false</td>
-</tr>
-<tr>
-<td align="center">index</td>
-<td align="center">list[int]</td>
-<td align="center">下载指定序号的图片文件，仅对图文作品生效；<code>download</code> 参数设置为 <code>false</code> 时不生效；可选参数</td>
-<td align="center">null</td>
-</tr>
-<tr>
-<td align="center">cookie</td>
-<td align="center">str</td>
-<td align="center">请求数据时使用的 Cookie；可选参数</td>
-<td align="center">配置文件 cookie 参数</td>
-</tr>
-<tr>
-<td align="center">proxy</td>
-<td align="center">str</td>
-<td align="center">请求数据时使用的代理；可选参数</td>
-<td align="center">配置文件 proxy 参数</td>
-</tr>
-<tr>
-<td align="center">check_record</td>
-<td align="center">bool</td>
-<td align="center">是否跳过已有下载记录的作品；可选参数</td>
-<td align="center">true</td>
-</tr>
-</tbody>
-</table>
-<p><b>代码示例：</b></p>
-<pre>
-async def example_api():
-    """通过 API 设置参数，适合二次开发"""
-    server = "http://127.0.0.1:5556/xhs/detail"
-    data = {
-        "url": "",  # 必需参数
-        "download": True,
-        "index": [
-            3,
-            6,
-            9,
-        ],
-        "proxy": "http://127.0.0.1:10808",
-    }
-    response = post(server, json=data, timeout=10)
-    print(response.json())
-</pre>
-</details>
-<h2>MCP 模式</h2>
-<details>
-<summary>MCP 模式说明，适合需要启动 MCP 服务接入 AI 助手等工具的开发者（点击展开）</summary>
-<p><b>启动：</b>运行命令：<code>python .\main.py mcp</code></p>
-<p><b>关闭：</b>按下 <code>Ctrl</code> + <code>C</code> 关闭服务器</p>
-<h3>MCP 配置示例</h3>
+`media`、`download` 和 `batch-download` 都支持以下选择。**下载只有串行模式**，一篇内按顺序保存文件，再处理下一篇。单篇媒体下载失败会报告失败，批量任务可继续后面的笔记。登录或人工验证中止时先处理会话。
 
-[//]: # (<h4>STDIO</h4>)
-<h4>Streamable HTTP</h4>
-<p><b>MCP URL：</b><code>http://127.0.0.1:5556/mcp/</code></p>
-<img src="static/screenshot/MCP配置示例.png" alt="MCP配置示例">
-<h3>MCP 调用示例</h3>
-<h4><strong>获取小红书作品信息</strong></h4>
-<img src="static/screenshot/MCP获取数据.png" alt="MCP获取数据">
-<hr>
-<h4><strong>下载小红书作品文件</strong></h4>
-<p>下载图文作品时可以指定需要下载的图片序号；默认不返回作品信息，如需返回作品信息，请在对话时明确表述。</p>
-<img src="static/screenshot/MCP下载文件1.png" alt="MCP下载文件">
-<hr>
-<img src="static/screenshot/MCP下载文件2.png" alt="MCP下载文件">
-</details>
-<h1>📜 其他说明</h1>
-<ul>
-<li>由于作品链接携带日期信息，使用先前日期获取的作品链接可能会被风控，建议下载作品文件时使用最新获取的作品链接</li>
-<li>如果需要程序使用代理请求数据，请在配置文件 <code>settings.json</code> 设置 <code>proxy</code> 参数</li>
-<li><del>Windows 系统需要以管理员身份运行程序才能读取 Chromium、Chrome、Edge 浏览器 Cookie</del></li>
-<li>如果开启保存作品数据至文件功能，作品数据默认储存至 <code>./Volume/Download/ExploreData.db</code> 文件</li>
-<li>程序下载记录数据储存至 <code>./Volume/ExploreID.db</code> 文件</li>
-<li>为了避免请求频率过高对平台服务器造成影响，本项目内置请求延时机制</li>
-</ul>
-<h1 id="user-scripts">🕹 用户脚本</h1>
-<p>如果您的浏览器安装了 <a href="https://www.tampermonkey.net/">Tampermonkey</a> 浏览器扩展程序，可以使用用户脚本体验项目功能！</p>
-<p>用户脚本链接（右键单击复制链接）：<a href="https://raw.githubusercontent.com/JoeanAmier/XHS-Downloader/refs/heads/master/static/XHS-Downloader.js">master 分支</a>、<a href="https://raw.githubusercontent.com/JoeanAmier/XHS-Downloader/refs/heads/develop/static/XHS-Downloader.js">develop 分支</a></p>
-<img src="static/screenshot/脚本安装教程.png" alt="">
-<hr>
-<details>
-<summary>查看 Tampermonkey 用户脚本截图（点击展开）</summary>
-<img src="static/screenshot/用户脚本截图1.png" alt="">
-<hr>
-<img src="static/screenshot/用户脚本截图2.png" alt="">
-<hr>
-<img src="static/screenshot/用户脚本截图3.png" alt="">
-<hr>
-<img src="static/screenshot/用户脚本截图4.png" alt="">
-</details>
-<p>提示：使用 XHS-Downloader 用户脚本批量提取作品链接，搭配 XHS-Downloader 程序可以实现批量下载作品文件！</p>
-<p><b>修改用户脚本语言</b></p>
-<img src="static/screenshot/脚本切换语言.png" alt="切换语言">
-<h2>🌏 连接服务器</h2>
-<p>⭐ 本项目支持通过浏览器用户脚本与主程序联动，实现一键推送下载任务。</p>
-<ul><b>功能说明：</b>
-<li>在项目程序的配置文件中，需要将 <code>script_server</code> 参数设置为 <code>true</code></li>
-<li>保持项目程序在后台运行，它将作为服务器，接收用户脚本的指令（TUI、MCP 和 API 模式均支持）</li>
-<li>当您在浏览器中访问作品页面时，点击用户脚本菜单中的 <code>推送下载任务</code> 选项</li>
-<li>用户脚本会将下载任务发送给项目程序，由项目程序负责处理和下载文件</li>
-</ul>
-<h2>📜 脚本说明</h2>
-<ul>
-<li>下载小红书作品文件时，脚本需要花费时间处理文件，请等待片刻，请勿多次点击下载按钮</li>
-<li>提取账号发布、收藏、点赞、专辑作品链接时，脚本可以自动滚动页面直至加载全部作品</li>
-<li>提取推荐作品链接、搜索作品、用户链接时，脚本可以自动滚动指定次数加载更多内容，默认滚动次数：50 次</li>
-<li>自动滚动页面功能默认关闭；用户可以自由开启，并修改滚动页面次数，修改后立即生效</li>
-<li>如果未开启自动滚动页面功能，用户需要手动滚动页面以便加载更多内容后再进行其他操作</li>
-<li>支持作品文件打包下载；该功能默认开启，多个文件的作品将会以压缩包格式下载</li>
-<li>向服务器推送下载任务时，文件格式、名称规则等设置以服务器配置文件中的设置为准</li>
-<li>使用全局代理工具可能会导致脚本下载文件失败，如有异常，请尝试关闭代理工具，必要时向作者反馈</li>
-<li>XHS-Downloader 用户脚本仅实现可见即可得的数据采集功能，无任何收费功能和破解功能</li>
-</ul>
-<p><strong>自动滚动页面功能代码已重构，该功能默认关闭！启用该功能可能会被小红书检测为自动化操作，从而导致账号受到风控或封禁风险！</strong></p>
-<h1>💻 二次开发</h1>
-<details>
-<summary>二次开发代码示例，适合基于项目进行二次开发的开发者（点击展开）</summary>
-<p>如果有其他需求，可以根据 <code>example.py</code> 的注释提示进行代码调用或修改！</p>
-<pre>
-async def example():
-    """通过代码设置参数，适合二次开发"""
-    # 示例链接
-    demo_link = "https://www.xiaohongshu.com/explore/XXX?xsec_token=XXX"
-    # 实例对象
-    work_path = "D:\\"  # 作品数据/文件保存根路径，默认值：项目根路径
-    folder_name = "Download"  # 作品文件储存文件夹名称（自动创建），默认值：Download
-    name_format = "作品标题 作品描述"
-    impersonate = "chrome146"  # 浏览器模拟目标
-    cookie = ""  # 小红书网页版 Cookie
-    proxy = None  # 网络代理
-    proxy_download = False  # 下载文件时，是否使用 proxy 参数的网络代理
-    timeout = 5  # 请求数据超时限制，单位：秒
-    chunk = 1024 * 1024 * 10  # 下载文件时，每次从服务器获取的数据块大小，单位：字节
-    max_retry = 2  # 请求数据失败时，重试的最大次数，单位：次
-    record_data = False  # 是否保存作品数据至文件
-    image_format = "WEBP"  # 图文作品文件下载格式，支持：AUTO、PNG、WEBP、JPEG、HEIC
-    folder_mode = False  # 是否将每个作品的文件储存至单独的文件夹
-    image_download = True  # 图文、图集作品文件下载开关
-    video_download = True  # 视频作品文件下载开关
-    video_cover_download = False  # 视频作品封面文件下载开关
-    live_download = False  # 图文动图文件下载开关
-    download_record = True  # 是否记录下载成功的作品 ID
-    language = "zh_CN"  # 设置程序提示语言
-    author_archive = True  # 是否将每个作者的作品存至单独的文件夹
-    write_mtime = True  # 是否将作品文件的 修改时间 修改为作品的发布时间
-    note_format = ""  # 作品信息保存格式，支持：txt、md、all，为空则不保存
-    # read_cookie = None  # 读取浏览器 Cookie，支持设置浏览器名称（字符串）或者浏览器序号（整数），设置为 None 代表不读取
-    # async with XHS() as xhs:
-    #     pass  # 使用默认参数
-    async with XHS(
-        work_path=work_path,
-        folder_name=folder_name,
-        name_format=name_format,
-        impersonate=impersonate,
-        cookie=cookie,
-        proxy=proxy,
-        proxy_download=proxy_download,
-        timeout=timeout,
-        chunk=chunk,
-        max_retry=max_retry,
-        record_data=record_data,
-        image_format=image_format,
-        folder_mode=folder_mode,
-        image_download=image_download,
-        video_download=video_download,
-        video_cover_download=video_cover_download,
-        live_download=live_download,
-        download_record=download_record,
-        language=language,
-        # read_cookie=read_cookie,
-        author_archive=author_archive,
-        write_mtime=write_mtime,
-        note_format=note_format,
-    ) as xhs:  # 使用自定义参数
-        download = True  # 是否下载作品文件，默认值：False
-        # 返回作品详细信息，包括下载地址
-        # 获取数据失败时返回空字典
-        print(
-            await xhs.extract(
-                demo_link,
-                download,
-                index=[
-                    1,
-                    2,
-                    5,
-                ],
-            )
-        )
-</pre>
-</details>
-<h1>📋 读取剪贴板</h1>
-<details>
-<summary>读取剪贴板平台说明，适合 Windows 以外的用户（Mac / Linux）（点击展开）</summary>
-<p>项目使用 <code>pyperclip</code> 实现读取剪贴板功能，该模块在不同的系统上会有差异。</p>
-<p>在 Windows 上，不需要额外的模块。</p>
-<p>在 Mac 上，该模块使用 pbcopy 和 pbpaste 命令，这些命令应该随操作系统一起提供。</p>
-<p>在 Linux 上，该模块使用 xclip 或 xsel 命令，这些命令应该随操作系统一起提供。否则，请运行 "sudo apt-get install xclip" 或 "sudo apt-get install xsel"（注意：xsel 似乎并不总是有效）</p>
-<p>在其他 Linux 系统上，你需要安装 qtpy 或 PyQT5 模块。</p>
-</details>
-<h1>⚙️ 配置文件</h1>
-<details>
-<summary>配置文件参数说明，适合需要直接修改程序配置参数的用户（点击展开）</summary>
-<p>项目根目录下的 <code>./Volume/settings.json</code> 文件，首次运行自动生成，可以自定义程序运行参数；如果设置了无效的参数值，程序将会使用参数默认值！</p>
-<p>如果您在程序界面修改配置时无法正常交互，可以直接编辑配置文件；如果您的计算机没有合适的程序编辑 JSON 文件，建议使用 <a href="https://www.toolhelper.cn/JSON/JSONFormat">在线工具</a> 编辑配置文件内容，修改后需要重启软件才能生效。</p>
-<table>
-<thead>
-<tr>
-<th align="center">参数</th>
-<th align="center">类型</th>
-<th align="center">含义</th>
-<th align="center">默认值</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td align="center">mapping_data</td>
-<td align="center">str: str</td>
-<td align="center"><sup><a href="#author_archive">#</a></sup>作者别名映射表，格式：<code>作者ID: 作者别名</code></td>
-<td align="center">无</td>
-</tr>
-<tr>
-<td align="center">work_path</td>
-<td align="center">str</td>
-<td align="center">作品数据 / 文件保存根路径</td>
-<td align="center">项目根路径/Volume</td>
-</tr>
-<tr>
-<td align="center">folder_name</td>
-<td align="center">str</td>
-<td align="center">作品文件储存文件夹名称</td>
-<td align="center">Download</td>
-</tr>
-<tr>
-<td align="center">name_format</td>
-<td align="center">str</td>
-<td align="center">作品文件名称格式，字段之间使用空格分隔，支持字段：<code>收藏数量</code>、<code>评论数量</code>、<code>分享数量</code>、<code>点赞数量</code>、<code>作品标签</code>、<code>作品ID</code>、<code>作品标题</code>、<code>作品描述</code>、<code>作品类型</code>、<code>发布时间</code>、<code>最后更新时间</code>、<code>作者昵称</code>、<code>作者ID</code></td>
-<td align="center"><code>发布时间 作者昵称 作品标题</code></td>
-</tr>
-<tr>
-<td align="center">impersonate</td>
-<td align="center">str</td>
-<td align="center">浏览器模拟目标；参考 <a href="https://curl-cffi.readthedocs.io/en/latest/impersonate/targets.html">curl_cffi 文档</a></td>
-<td align="center">chrome146</td>
-</tr>
-<tr>
-<td align="center">cookie</td>
-<td align="center">str</td>
-<td align="center">小红书网页版 Cookie，<b>无需登录，非必需参数！</b></td>
-<td align="center">无</td>
-</tr>
-<tr>
-<td align="center">proxy</td>
-<td align="center">str</td>
-<td align="center">设置程序代理</td>
-<td align="center">null</td>
-</tr>
-<tr>
-<td align="center">proxy_download</td>
-<td align="center">bool</td>
-<td align="center">下载文件时，是否使用 proxy 参数的网络代理</td>
-<td align="center">false</td>
-</tr>
-<tr>
-<td align="center">timeout</td>
-<td align="center">int</td>
-<td align="center">请求数据超时限制，单位：秒</td>
-<td align="center">10</td>
-</tr>
-<tr>
-<td align="center">chunk</td>
-<td align="center">int</td>
-<td align="center">下载文件时，每次从服务器获取的数据块大小，单位：字节</td>
-<td align="center">2097152(2 MB)</td>
-</tr>
-<tr>
-<td align="center">max_retry</td>
-<td align="center">int</td>
-<td align="center">请求数据失败时，重试的最大次数，单位：秒</td>
-<td align="center">5</td>
-</tr>
-<tr>
-<td align="center">record_data</td>
-<td align="center">bool</td>
-<td align="center">是否保存作品数据至 <code>SQLite</code> 数据库（所有作品统一保存）</td>
-<td align="center">false</td>
-</tr>
-<tr>
-<td align="center">image_format</td>
-<td align="center">str</td>
-<td align="center">图文作品文件下载格式，支持：<code>AUTO</code>、<code>PNG</code>、<code>WEBP</code>、<code>JPEG</code>、<code>HEIC</code><br><strong>部分作品没有 <code>HEIC</code> 格式的文件，此时下载的文件可能为 <code>WEBP</code> 格式！</strong><br><strong>设置为 <code>AUTO</code> 时表示动态格式，实际格式取决于服务器响应数据！</strong></td>
-<td align="center">JPEG</td>
-</tr>
-<tr>
-<td align="center">image_download</td>
-<td align="center">bool</td>
-<td align="center">图文、图集作品文件下载开关</td>
-<td align="center">true</td>
-</tr>
-<tr>
-<td align="center">video_download</td>
-<td align="center">bool</td>
-<td align="center">视频作品文件下载开关</td>
-<td align="center">true</td>
-</tr>
-<tr>
-<td align="center">video_cover_download</td>
-<td align="center">bool</td>
-<td align="center">视频作品封面下载开关；封面格式与图文作品文件格式一致</td>
-<td align="center">false</td>
-</tr>
-<tr>
-<td align="center">live_download</td>
-<td align="center">bool</td>
-<td align="center">图文动图文件下载开关</td>
-<td align="center">false</td>
-</tr>
-<tr>
-<td align="center">video_preference</td>
-<td align="center">str</td>
-<td align="center">视频作品文件下载偏好；含义：<code>resolution</code>：分辨率优先；<code>bitrate</code>：码率优先；<code>size</code>：文件大小优先</td>
-<td align="center">resolution</td>
-</tr>
-<tr>
-<td align="center">folder_mode</td>
-<td align="center">bool</td>
-<td align="center">是否将每个作品的文件储存至单独的文件夹；文件夹名称与文件名称保持一致</td>
-<td align="center">false</td>
-</tr>
-<tr>
-<td align="center">download_record</td>
-<td align="center">bool</td>
-<td align="center">是否记录下载成功的作品 ID，如果开启，程序将会自动跳过下载存在记录的作品</td>
-<td align="center">true</td>
-</tr>
-<tr>
-<td align="center">author_archive</td>
-<td align="center">bool</td>
-<td align="center"><sup><a href="#author_archive">#</a></sup>是否将每个作者的作品储存至单独的文件夹；文件夹名称为 <code>作者ID_作者昵称</code></td>
-<td align="center">false</td>
-</tr>
-<tr>
-<td align="center">write_mtime</td>
-<td align="center">bool</td>
-<td align="center">是否将作品文件的 <code>修改时间</code> 属性修改为作品的发布时间</td>
-<td align="center">false</td>
-</tr>
-<tr>
-<td align="center">language</td>
-<td align="center">str</td>
-<td align="center">设置程序语言，目前支持：<code>zh_CN</code>、<code>en_US</code></td>
-<td align="center">zh_CN</td>
-</tr>
-<tr>
-<td align="center">script_server</td>
-<td align="center">bool</td>
-<td align="center">是否开启用户脚本服务器，用于接收浏览器用户脚本的下载任务（TUI、MCP 和 API 模式生效）</td>
-<td align="center">false</td>
-</tr>
-<tr>
-<td align="center">note_format</td>
-<td align="center">str</td>
-<td align="center">作品信息保存格式（每个作品单独保存）；含义：<code>txt</code>：纯文本；<code>md</code>：Markdown；<code>all</code>：全部格式；为空则不保存</td>
-<td align="center">空字符串</td>
-</tr>
-</tbody>
-</table>
-<hr>
-<div id="author_archive">
-<p>如果 <code>author_archive</code> 参数设置为 <code>true</code>，程序会把每个作者的作品储存至单独的文件夹；当作者的昵称发生变化时，程序会自动更新已下载作品文件名称中的作者昵称部分！</p>
-<p>除此之外，你还可以通过设置 <code>mapping_data</code> 参数为某个作者设置别名；如果对某个作者设置了别名，程序会使用你设置的作者别名去替代作者昵称！</p>
-</div>
-</details>
-<h1 id="cookie">🌐 Cookie</h1>
-<ol>
-<li>打开浏览器（可选无痕模式启动），访问 <code>https://www.xiaohongshu.com/explore</code></li>
-<li>登录小红书账号（可跳过）</li>
-<li>按下 <code>F12</code> 打开开发人员工具</li>
-<li>选择 <code>网络</code> 选项卡</li>
-<li>勾选 <code>保留日志</code></li>
-<li>在 <code>过滤</code> 输入框输入 <code>cookie-name:web_session</code></li>
-<li>选择 <code>Fetch/XHR</code> 筛选器</li>
-<li>点击小红书页面任意作品</li>
-<li>在 <code>网络</code> 选项卡选择任意数据包（如果无数据包，重复步骤7）</li>
-<li>全选复制 Cookie 写入程序或配置文件</li>
-</ol>
-<br>
-<img src="static/screenshot/获取Cookie示意图.png" alt="">
-<h1>🗳 下载记录</h1>
-<p>XHS-Downloader 会将下载过的作品 ID 储存至数据库，当重复下载相同的作品时，XHS-Downloader 会自动跳过该作品的文件下载（即使作品文件不存在），如果想要重新下载作品文件，请先删除数据库中对应的作品 ID，再使用 XHS-Downloader 下载作品文件！</p>
-<p>该功能默认开启，如果关闭该功能，XHS-Downloader 会检查文件是否存在，若文件存在则跳过下载！</p>
-<h2>构建可执行文件指南</h2>
-<details>
-<summary><b>构建可执行文件指南，适合希望自行构建可执行文件的用户（点击展开）</b></summary>
+| 需要的内容 | 参数 | 实际保存 |
+| --- | --- | --- |
+| 全部媒体 | 不加参数或 `--kind all` | 普通图、视频和封面、实况照片及动态文件 |
+| 普通图片 | `--kind photo` | 排除视频封面和实况静态图 |
+| 视频和封面 | `--kind video` | 正片及可用封面，排除实况动态文件 |
+| 实况照片 | `--kind live` | 每张实况的静态图和动态文件配对保存 |
+| 所有静态文件 | `--images-only` | 包括视频封面和实况静态图 |
+| 所有视频文件 | `--videos-only` | 包括实况动态文件，不含封面 |
 
-本指南将引导您通过 Fork 本仓库并执行 GitHub Actions 自动完成基于最新源码的程序构建和打包！
+`batch-download` 在上一篇处理结束后固定等待 2 秒，再解析下一篇。首篇前、末篇后和同篇各文件之间不额外等待。第一阶段 `export --details` 保持平均 2 秒的随机篇间等待。检测到请求频繁或账号异常时停止，请先确认账号恢复。
 
----
+混合图集按每张图片筛选。例如一篇含 11 张普通照片和 1 张实况照片，`--kind photo` 保存 11 张，`--kind live` 保存那 1 对。不匹配的笔记跳过。三种分类值 `photo/video/live` 与文件筛选开关不能混用。
 
-## 使用步骤
+[169 篇分段下载实测](TODO.md#2026-12-24-批量下载与中断恢复实测)共保存 2,251 个文件。固定间隔不能保证不会触发平台限制。
 
-### 1. Fork 本仓库
+### 单篇预览与下载
 
-1. 点击项目仓库右上角的 **Fork** 按钮，将本仓库 Fork 到您的个人 GitHub 账户中
-2. 您的 Fork 仓库地址将类似于：`https://github.com/your-username/this-repo`
+用第一阶段的 `note_id` 或 `url`，程序在 `data/*/*.json` 中查找作者。自定义目录可用 `--from-json` 指定清单。没有本地记录时请从网页版复制完整笔记链接，保留查询参数并加引号。
 
----
+```bash
+uv run python rednote.py media '笔记ID' --json
+uv run python rednote.py download '完整笔记URL'
+uv run python rednote.py download '笔记ID' --kind video
+uv run python rednote.py download '笔记ID' --kind live --from-json '清单.json'
+```
 
-### 2. 启用 GitHub Actions
+`media` 预览媒体类型、尺寸和画质。只想读取单篇正文和互动数据时用 `uv run python rednote.py detail '完整笔记URL'`。
 
-1. 前往您 Fork 的仓库页面
-2. 点击顶部的 **Settings** 选项卡
-3. 点击右侧的 **Actions** 选项卡
-4. 点击 **General** 选项
-5. 在 **Actions permissions** 下，选择 **Allow all actions and reusable workflows** 选项，点击 **Save** 按钮
+### 从第一阶段清单批量下载
 
----
+```bash
+uv run python rednote.py batch-download '清单.json' --limit 1
+uv run python rednote.py batch-download '清单.json' --kind photo
+uv run python rednote.py batch-download '清单.json' --year 2026 --month 3 --kind video
+uv run python rednote.py batch-download '清单.json' --kind live
+uv run python rednote.py batch-download '清单.json'
+```
 
-### 3. 手动触发打包流程
+按清单顺序去重，年月读取 `published_at`，`--month` 必须搭配 `--year`。缺少日期时请先导出详情。`--limit` 限制进入详情解析的笔记数，在媒体类型筛选前生效。复杂条件可以让 Skill 筛选后另存一份 JSON。
 
-1. 在您 Fork 的仓库中，点击顶部的 **Actions** 选项卡
-2. 找到名为 **构建可执行文件** 的工作流
-3. 点击右侧的 **Run workflow** 按钮：
-    - 选择 **master** 或者 **develop** 分支
-    - 点击 **Run workflow**
+### 链接、文件和重试
 
----
+对于已导出的笔记 ID，隔离浏览器重新定位作者并核验 ID，在内存中保留本次主页返回的访问令牌。每篇在下载前即时解析。视频链接可能带短期签名。遇到 HTTP 401、402、403、404、410 等且备用地址不可用时，重新解析一次并匹配同一媒体。下载器不向 CDN 转发登录 Cookie，旧参数 `--cookie` 已停用。
 
-### 4. 查看打包进度
+图片优先按文件 ID 等原图候选地址获取，回退到网页链接时可能降分辨率。视频按像素数和码率选取详情提供的直连播放档，保留文件自带音轨。扩展名取自实际格式。实况的两个文件独立保存。下列为不同笔记的命名示例。
 
-1. 在 **Actions** 页面中，您可以看到触发的工作流运行记录
-2. 点击运行记录，查看详细的日志以了解打包进度和状态
+```text
+downloads/账号昵称/
+├── download-manifest.json
+├── 2026-03-01_10-00-00_笔记ID/
+│   ├── post_p1.heic
+│   ├── post_lp2.jpg
+│   └── post_lp2.mp4
+└── 2026-03-02_12-00-00_另一笔记ID/
+    ├── post_p1.webp
+    └── 正文_2026-03-02_12-00-00_发布人.mp4
+```
 
----
+用 `--output` 更换下载根目录。目录时间取北京时间，缺失时用 `unknown-time`。视频名依次采用正文、标题或 `video`，清理路径字符，正文和发布人分别最多 120、60 个 UTF-8 字节。同名作者共用昵称目录，笔记 ID 区分作品。
 
-### 5. 下载打包结果
+下载先写 `.part`，有强 ETag 且服务器支持 Range 时尝试续传。重新执行会核对清单中的大小和 SHA-256，已完成文件通过校验后跳过。`--force` 强制重新下载。清单不存 Cookie 或临时 CDN 地址。断点续传和签名过期重试目前通过模拟测试，真实场景进度见 [TODO.md](TODO.md)。
 
-1. 打包完成后，进入对应的运行记录页面
-2. 在页面底部的 **Artifacts** 部分，您将看到打包的结果文件
-3. 点击下载并保存到本地，即可获得打包好的程序
+## 项目来源与测试
 
----
-
-## 注意事项
-
-1. **资源使用**：
-    - Actions 的运行环境由 GitHub 免费提供，普通用户每月有一定的免费使用额度（2000 分钟）
-
-2. **代码修改**：
-    - 您可以自由修改 Fork 仓库中的代码以定制程序打包流程
-    - 修改后重新触发打包流程，您将得到自定义的构建版本
-
-3. **与主仓库保持同步**：
-    - 如果主仓库更新了代码或工作流，建议您定期同步 Fork 仓库以获取最新功能和修复
-
----
-
-## Actions 常见问题
-
-### Q1: 为什么我无法触发工作流？
-
-A: 请确认您已按照步骤 **启用 Actions**，否则 GitHub 会禁止运行工作流
-
-### Q2: 打包流程失败怎么办？
-
-A:
-
-- 检查运行日志，了解失败原因
-- 确保代码没有语法错误或依赖问题
-- 如果问题仍未解决，可以在本仓库的 [Issues 页面](https://github.com/JoeanAmier/XHS-Downloader/issues) 提出问题
-
-### Q3: 我可以直接使用主仓库的 Actions 吗？
-
-A: 由于权限限制，您无法直接触发主仓库的 Actions。请通过 Fork 仓库的方式执行打包流程
-
-</details>
-
-# 💝 项目赞助
-
-## DartNode
-
-[![Powered by DartNode](static/other/DartNode_AD.png)](https://dartnode.com "Powered by DartNode - Free VPS for Open Source")
-
-<h1>♥️ 支持项目</h1>
-<p>如果 <b>XHS-Downloader</b> 对您有帮助，请考虑为它点个 <b>Star</b> ⭐，感谢您的支持！</p>
-<table>
-<thead>
-<tr>
-<th align="center">微信(WeChat)</th>
-<th align="center">支付宝(Alipay)</th>
-</tr>
-</thead>
-<tbody><tr>
-<td align="center"><img src="./static/微信赞助二维码.png" alt="微信赞助二维码" height="200" width="200"></td>
-<td align="center"><img src="./static/支付宝赞助二维码.png" alt="支付宝赞助二维码" height="200" width="200"></td>
-</tr>
-</tbody>
-</table>
-<p>如果您愿意，可以考虑提供资助为 <b>XHS-Downloader</b> 提供额外的支持！</p>
-<h1>🌟 贡献指南</h1>
-<details>
-<summary>贡献指南，适合希望为本项目贡献代码的开发者（点击展开）</summary>
-<p><strong>欢迎对本项目做出贡献！为了保持代码库的整洁、高效和易于维护，请仔细阅读以下指南，以确保您的贡献能够顺利被接受和整合。</strong></p>
-<ul>
-<li>在开始开发前，请从 <code>develop</code> 分支拉取最新的代码，以此为基础进行修改；这有助于避免合并冲突并保证您的改动基于最新的项目状态。</li>
-<li>如果您的更改涉及多个不相关的功能或问题，请将它们分成多个独立的提交或拉取请求。</li>
-<li>每个拉取请求应尽可能专注于单一功能或修复，以便于代码审查和测试。</li>
-<li>遵循现有的代码风格；请确保您的代码与项目中已有的代码风格保持一致；建议使用 Ruff 工具保持代码格式规范。</li>
-<li>编写可读性强的代码；添加适当的注释帮助他人理解您的意图。</li>
-<li>每个提交都应该包含一个清晰、简洁的提交信息，以描述所做的更改。提交信息应遵循以下格式：<code>&lt;类型&gt;: &lt;简短描述&gt;</code></li>
-<li>当您准备提交拉取请求时，请优先将它们提交到 <code>develop</code> 分支；这是为了给维护者一个缓冲区，在最终合并到 <code>master</code>
-分支之前进行额外的测试和审查。</li>
-<li>建议在开发前或遇到疑问时与作者沟通，确保开发方向一致，避免重复劳动或无效提交。</li>
-</ul>
-<p><strong>参考资料：</strong></p>
-<ul>
-<li><a href="https://www.contributor-covenant.org/zh-cn/version/2/1/code_of_conduct/">贡献者公约</a></li>
-<li><a href="https://opensource.guide/zh-hans/how-to-contribute/">如何为开源做贡献</a></li>
-</ul>
-</details>
-<h1>✉️ 联系作者</h1>
-<ul>
-<li>作者邮箱：yonglelolu@foxmail.com</li>
-<li>作者微信: Downloader_Tools</li>
-<li>微信公众号: Downloader Tools</li>
-<li><b>Discord 社区</b>: <a href="https://discord.com/invite/ZYtmgKud9Y">点击加入社区</a></li>
-<li>QQ 群聊: <a href="https://github.com/JoeanAmier/XHS-Downloader/blob/master/static/QQ%E7%BE%A4%E8%81%8A%E4%BA%8C%E7%BB%B4%E7%A0%81.png">扫码加入群聊</a></li>
-</ul>
-<p><b>说明：</b>QQ 群聊仅限于讨论项目使用问题，严禁发布任何广告，严禁讨论任何账号交易、账号流量、流量变现、灰色产业等相关的内容！</p>
-<p>✨ <b>作者的其他开源项目：</b></p>
-<ul>
-<li><b>DouK-Downloader（抖音、TikTok）</b>：<a href="https://github.com/JoeanAmier/TikTokDownloader">https://github.com/JoeanAmier/TikTokDownloader</a></li>
-<li><b>KS-Downloader（快手、KuaiShou）</b>：<a href="https://github.com/JoeanAmier/KS-Downloader">https://github.com/JoeanAmier/KS-Downloader</a></li>
-</ul>
-<h1>⭐ Star 趋势</h1>
-<a href="https://www.star-history.com/?repos=joeanamier%2Fxhs-downloader&type=timeline&releases=&legend=bottom-right">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=joeanamier/xhs-downloader&type=timeline&theme=dark&legend=bottom-right" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=joeanamier/xhs-downloader&type=timeline&legend=bottom-right" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=joeanamier/xhs-downloader&type=timeline&legend=bottom-right" />
- </picture>
-</a>
-<h1>⚠️ 免责声明</h1>
-<ol>
-<li>使用者对本项目的使用由使用者自行决定，并自行承担风险。作者对使用者使用本项目所产生的任何损失、责任、或风险概不负责。</li>
-<li>本项目的作者提供的代码和功能是基于现有知识和技术的开发成果。作者按现有技术水平努力确保代码的正确性和安全性，但不保证代码完全没有错误或缺陷。</li>
-<li>本项目依赖的所有第三方库、插件或服务各自遵循其原始开源或商业许可，使用者需自行查阅并遵守相应协议，作者不对第三方组件的稳定性、安全性及合规性承担任何责任。</li>
-<li>使用者在使用本项目时必须严格遵守 <a href="https://github.com/JoeanAmier/XHS-Downloader/blob/master/LICENSE">GNU
-    General Public License v3.0</a> 的要求，并在适当的地方注明使用了 <a
-        href="https://github.com/JoeanAmier/XHS-Downloader/blob/master/LICENSE">GNU General Public License
-    v3.0</a> 的代码。
-</li>
-<li>使用者在使用本项目的代码和功能时，必须自行研究相关法律法规，并确保其使用行为合法合规。任何因违反法律法规而导致的法律责任和风险，均由使用者自行承担。</li>
-<li>使用者不得使用本工具从事任何侵犯知识产权的行为，包括但不限于未经授权下载、传播受版权保护的内容，开发者不参与、不支持、不认可任何非法内容的获取或分发。</li>
-<li>本项目不对使用者涉及的数据收集、存储、传输等处理活动的合规性承担责任。使用者应自行遵守相关法律法规，确保处理行为合法正当；因违规操作导致的法律责任由使用者自行承担。</li>
-<li>使用者在任何情况下均不得将本项目的作者、贡献者或其他相关方与使用者的使用行为联系起来，或要求其对使用者使用本项目所产生的任何损失或损害负责。</li>
-<li>本项目的作者不会提供 XHS-Downloader 项目的付费版本，也不会提供与 XHS-Downloader 项目相关的任何商业服务。</li>
-<li>基于本项目进行的任何二次开发、修改或编译的程序与原创作者无关，原创作者不承担与二次开发行为或其结果相关的任何责任，使用者应自行对因二次开发可能带来的各种情况负全部责任。</li>
-<li>本项目不授予使用者任何专利许可；若使用本项目导致专利纠纷或侵权，使用者自行承担全部风险和责任。未经作者或权利人书面授权，不得使用本项目进行任何商业宣传、推广或再授权。</li>
-<li>作者保留随时终止向任何违反本声明的使用者提供服务的权利，并可能要求其销毁已获取的代码及衍生作品。</li>
-<li>作者保留在不另行通知的情况下更新本声明的权利，使用者持续使用即视为接受修订后的条款。</li>
-</ol>
-<b>在使用本项目的代码和功能之前，请您认真考虑并接受以上免责声明。如果您对上述声明有任何疑问或不同意，请不要使用本项目的代码和功能。如果您使用了本项目的代码和功能，则视为您已完全理解并接受上述免责声明，并自愿承担使用本项目的一切风险和后果。</b>
-
-# 💡 项目参考
-
-* https://github.com/lexiforest/curl_cffi
-* https://github.com/tiangolo/fastapi
-* https://github.com/textualize/textual/
-* https://github.com/marcelotduarte/cx_Freeze/
-* https://github.com/jlowin/fastmcp
-* https://github.com/omnilib/aiosqlite
-* https://github.com/carpedm20/emoji/
-* https://github.com/asweigart/pyperclip
-* https://github.com/lxml/lxml
-* https://github.com/yaml/pyyaml
-* https://github.com/pallets/click/
-* https://github.com/encode/uvicorn
-* https://github.com/Tinche/aiofiles
+本项目基于 [JoeanAmier/XHS-Downloader](https://github.com/JoeanAmier/XHS-Downloader)，沿用 [GPL-3.0](LICENSE)。请仅处理有权访问和保存的内容，遵守平台规则。运行 `uv run python -m unittest discover -s tests` 执行本地测试。
